@@ -1,23 +1,35 @@
 # Lucknow Lens
 
-> **3D Digital Twin of Lucknow, India**  
-> An interactive, web-based 3D digital twin platform rendering real-world building footprints, roads, waterways, landmarks, and spatial infrastructure for the city of Lucknow with real-time tile streaming, dynamic atmosphere, and camera controls.
+**A real-time 3D digital twin of Lucknow, India, running entirely in the browser.** Every building footprint, road, waterway and landmark of the city, streamed as tiles with level-of-detail rendering, client-side A* routing, and a day/night atmosphere. Also presented as *Terralyt Lucknow*.
 
----
+**Live demo: [lucknowlens.in](https://lucknowlens.in)**
 
-## 🌆 Landing portfolio
+> Rank 1 in domain and Rank 2 overall at **Technovate 2026**, Chandigarh University, Uttar Pradesh (university-level best-projects showcase). Built by a team of four.
 
-Visitors now land on a nine-tab portfolio of Lucknow (Overview, Heritage, History, Food, Travel, Geography, Government, Platform, About) at `#/<tab>`, and enter the 3D map from there. The map code and city data are fetched only after the first screen settles, so the front door is fast.
+## Highlights
+
+| | |
+|---|---|
+| **959,000+** real map features | Overture Maps and OpenStreetMap data, pre-tiled into **6,900+** spatial tiles |
+| **~1.5 ms** per route | A* path finding on a 14,000+ segment road graph, fully client-side, with turn-by-turn guidance |
+| **Smooth at city scale** | Dynamic LOD and HLOD, frustum culling, instanced rendering, Web Workers streaming GeoJSON as the camera moves |
+| **160+** emergency services mapped | Hospitals, police and fire stations |
+| **Production setup** | Express server, Dockerfile, GitHub Actions CI (type-check, build, smoke test) |
+
+**Tech stack:** React 19 · TypeScript · Three.js (WebGL) · Web Workers · Vite · Node.js / Express · Docker · Vercel
+
+## Landing portfolio
+
+Visitors land on a nine-tab portfolio of Lucknow (Overview, Heritage, History, Food, Travel, Geography, Government, Platform, About) at `#/<tab>`, and enter the 3D map from there. The map code and city data are fetched only after the first screen settles, so the front door is fast.
 
 - Animated components are vendored from [React Bits](https://reactbits.dev) in `src/reactbits` (MIT + Commons Clause).
 - Photos come from Wikimedia Commons; `node scripts/fetch_lucknow_media.mjs` re-downloads them and rewrites `src/landing/credits.json`. Convert to WebP afterwards (two widths, see `public/lucknow`).
 - `node scripts/bake_dem.mjs` bakes the real elevation grid used by the Geography page.
 - All copy lives in `src/landing/content.ts`; the team list is `TEAM` in that file.
-- `npm run dev` now always uses the Vite dev server (a stale `dist/` is no longer served by mistake).
 
 ## Going live (Vercel)
 
-`npm run live` builds the site and deploys it to https://terralyt-six.vercel.app in about 20 seconds. The large map data lives in a second Vercel project (`terralyt-data`) that the site proxies to, so it is not re-uploaded; run `npm run live:data` only when the map data itself changes.
+The site is served at [lucknowlens.in](https://lucknowlens.in) from the Vercel project `terralyt`. `npm run live` builds the site and deploys it in about 20 seconds. The large map data lives in a second Vercel project (`terralyt-data`) that the site proxies to, so it is not re-uploaded; run `npm run live:data` only when the map data itself changes.
 
 ## 🚀 Quick Start (Run Locally)
 
@@ -41,7 +53,7 @@ npm run dev
 
 Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
-> **Demo Status**: Run locally using the instructions above. Hosted deployment instructions are provided in the [Deployment](#deployment) section.
+> The hosted version is live at [lucknowlens.in](https://lucknowlens.in). Self-hosting notes are in the [Deployment](#-deployment) section.
 
 ---
 

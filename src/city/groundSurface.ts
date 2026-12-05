@@ -134,6 +134,16 @@ float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     this.apronMat = new THREE.MeshStandardMaterial({ color: 0x8e8f6c, roughness: 1, metalness: 0 });
   }
 
+  /** World extent of the detailed city ground, and of the regional ground around it. */
+  public innerExtent: { minX: number; maxX: number; minZ: number; maxZ: number } | null = null;
+  public outerExtent: { minX: number; maxX: number; minZ: number; maxZ: number } | null = null;
+  private bakedMeshes: THREE.Mesh[] = [];
+
+  /** Hide the baked ground and regional rasters while satellite imagery covers them. */
+  public setBakedVisible(v: boolean): void {
+    for (const m of this.bakedMeshes) m.visible = v;
+  }
+
   public async init(): Promise<void> {
     let meta: GroundMeta;
     try {
@@ -173,6 +183,9 @@ float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     this.group.add(mesh);
+    this.bakedMeshes.push(mesh);
+    this.innerExtent = { minX: meta.originX, maxX: meta.originX + size, minZ: meta.originZ, maxZ: meta.originZ + size };
+    this.outerExtent = this.innerExtent;
 
     // Regional context (map refinement): a 264 km low-detail WorldCover ground under the detailed
     // 45 km city ground, so full zoom-out shows real countryside, towns and rivers, not a square.
@@ -189,6 +202,8 @@ float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       region.position.set(rm.originX + rsize / 2, GROUND_Y - 0.6, rm.originZ + rsize / 2);
       region.name = 'groundRegion'; region.matrixAutoUpdate = false; region.updateMatrix();
       this.group.add(region);
+      this.bakedMeshes.push(region);
+      this.outerExtent = { minX: rm.originX, maxX: rm.originX + rsize, minZ: rm.originZ, maxZ: rm.originZ + rsize };
       apronInner = rsize * 0.5;
     } catch { /* regional layer optional */ }
 

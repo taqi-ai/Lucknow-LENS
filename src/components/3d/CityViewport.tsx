@@ -245,6 +245,10 @@ export const CityViewport: React.FC<CityViewportProps> = ({
 
     // TileStreamer init
     streamer.init().then(() => {
+      // Satellite imagery over the ground: Esri World Imagery; no-op without VITE_ARCGIS_KEY.
+      void streamer.initSatellite(cityRenderer.renderer, layersRef.current.imagery).then((ok) => {
+        if (ok) streamer.setSatelliteEnabled(layersRef.current.base.satellite);
+      });
       const extent = streamer.getSpatialExtent();
       const boundaryBuffer = 1500;
       controls.setBounds(
@@ -270,6 +274,31 @@ export const CityViewport: React.FC<CityViewportProps> = ({
           u.uDebug.value = v;
           cityRenderer.scene.traverse((o) => { if (o.name === 'HLODLayer') o.visible = !hideHlod; });
         },
+        /** QA: switch the imagery provider; resolves to the provider actually in use. */
+        imagery(id: 'esri' = 'esri') { return streamer.setImageryProvider(id); },
+        satellite() { return { enabled: streamer.satellite.isEnabled(), covering: streamer.satellite.isCovering(), ...streamer.satellite.getStats() }; },
+        /** QA: show or hide 3D layers to compare them against the imagery (until the UI toggles change). */
+        layers(v: { buildings: boolean; roads: boolean; parks: boolean; water: boolean; satellite?: boolean }) {
+          if (typeof v.satellite === 'boolean') streamer.setSatelliteEnabled(v.satellite);
+          streamer.setLayerVisibility(v);
+        },
+        /** QA: draw a world-space outline (or point markers) over the imagery; clearMarks() removes them. */
+        mark(pts: Array<[number, number]>, color = 0xff2d55, closed = true, dots = false) {
+          const grp = (cityRenderer.scene.getObjectByName('qaMarks') as THREE.Group) || (() => { const g = new THREE.Group(); g.name = 'qaMarks'; cityRenderer.scene.add(g); return g; })();
+          const mat = new THREE.LineBasicMaterial({ color, depthTest: false });
+          if (dots) {
+            for (const [x, z] of pts) {
+              const s = 1.6;
+              const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x - s, 2, z - s), new THREE.Vector3(x + s, 2, z + s), new THREE.Vector3(x - s, 2, z + s), new THREE.Vector3(x + s, 2, z - s)]);
+              const l = new THREE.LineSegments(geo, mat); l.renderOrder = 999; grp.add(l);
+            }
+          } else {
+            const v = pts.map(([x, z]) => new THREE.Vector3(x, 2, z)); if (closed && v.length) v.push(v[0].clone());
+            const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(v), mat); l.renderOrder = 999; grp.add(l);
+          }
+        },
+        clearMarks() { const g = cityRenderer.scene.getObjectByName('qaMarks'); if (g) { cityRenderer.scene.remove(g); g.traverse((o) => (o as THREE.Line).geometry?.dispose()); } },
+        pick(clientX: number, clientY: number) { return (window as unknown as { __lensPick: (x: number, y: number) => unknown }).__lensPick(clientX, clientY); },
         state() {
           const u = (materials.solid as unknown as { uniforms: Record<string, { value: unknown }> }).uniforms;
           const lights: Record<string, unknown> = {};
@@ -462,9 +491,11 @@ export const CityViewport: React.FC<CityViewportProps> = ({
       campusAmbience.update(time * 0.001, cityRenderer.camera.position);
 
       // Layer Visibility Check
-      const layerKey = `${currentLayers.base.buildings}|${currentLayers.base.roads}|${currentLayers.base.parks}|${currentLayers.base.gomti}`;
+      const layerKey = `${currentLayers.base.buildings}|${currentLayers.base.roads}|${currentLayers.base.parks}|${currentLayers.base.gomti}|${currentLayers.base.satellite}|${currentLayers.imagery}`;
       if (layerKey !== lastLayerKey) {
         lastLayerKey = layerKey;
+        streamer.setSatelliteEnabled(currentLayers.base.satellite);
+        void streamer.setImageryProvider(currentLayers.imagery);
         streamer.setLayerVisibility({
           buildings: currentLayers.base.buildings,
           roads: currentLayers.base.roads,

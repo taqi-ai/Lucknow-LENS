@@ -336,8 +336,9 @@ function spanAt(loc: Array<[number, number]>, v: number): [number, number] | nul
   }
   return lo === Infinity ? null : [lo, hi];
 }
-/** Wall along an outline, in ~4 m pieces, leaving gaps at gates (local u, v, radius). */
-function polyWall(k: Kit, loc: Array<[number, number]>, h: number, surf: number, gaps: Array<[number, number, number]>): void {
+/** Wall along an outline, in ~4 m pieces, leaving gaps at gates (local u, v, radius) and, when given,
+ *  where `skip` is true (a building that itself forms that stretch of the boundary). */
+function polyWall(k: Kit, loc: Array<[number, number]>, h: number, surf: number, gaps: Array<[number, number, number]>, skip?: (u: number, v: number) => boolean): void {
   for (let i = 0; i < loc.length; i++) {
     const [au, av] = loc[i], [bu, bv] = loc[(i + 1) % loc.length];
     const len = Math.hypot(bu - au, bv - av); if (len < 0.5) continue;
@@ -345,7 +346,7 @@ function polyWall(k: Kit, loc: Array<[number, number]>, h: number, surf: number,
     for (let j = 0; j < n; j++) {
       const t0 = j / n, t1 = (j + 1) / n;
       const pu = au + (bu - au) * (t0 + t1) / 2, pv = av + (bv - av) * (t0 + t1) / 2;
-      if (gaps.some(([gu, gv, r]) => Math.hypot(pu - gu, pv - gv) < r)) continue;
+      if (gaps.some(([gu, gv, r]) => Math.hypot(pu - gu, pv - gv) < r) || skip?.(pu, pv)) continue;
       const P = (t: number, sg: number): number[] => { const q = k.w([au + (bu - au) * t + nu * sg, 0, av + (bv - av) * t + nv * sg]); return [q[0], q[2]]; };
       k.extrudeWorldRing([P(t0, 1), P(t1, 1), P(t1, -1), P(t0, -1)], 0, h, surf, surf);
     }
@@ -395,56 +396,64 @@ function baraImambara(k: Kit, g: Grounds, s: LandmarkSite): void {
   // and the two gateways lie to the north (-v), toward Rumi Darwaza.
   k.begin(s, 20, 23); k.domeDefault = S.LIME; g.frame(s);
   const BL = boundLocal(k, s), IN = insideOf(BL);
-  // Grounds: paving over the user-pinned compound outline, three courts, forecourt, gardens.
-  if (s.bound) { g.color(C.paveSand); g.polyWorld(s.bound, 0.08); } else g.color(C.paveSand).rect(-116, 116, -260, 46, 0.08);
-  g.color(C.paveGrey).rect(-60, 60, -258, -218, 0.1);                        // outer forecourt
-  // Circular lawn court with a paved ring path and a central fountain, as in the reference
-  // satellite view of the outer forecourt (ring path r 24-30, lawn r 24, fountain r 4).
-  g.color(C.path).disc(0, -236, 31, 0.12, 48); g.color(C.lawn).disc(0, -236, 25, 0.14, 48);
-  g.color(C.paveSand).disc(0, -236, 5.5, 0.15, 24); g.color(C.water).disc(0, -236, 3.5, 0.17, 20);
-  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g.tree(Math.cos(a) * 27.5, -236 + Math.sin(a) * 27.5, 4.2, true, 300 + i); }
-  g.color(C.lawn).rect(-50, -10, -208, -172, 0.12); g.color(C.lawn).rect(10, 50, -208, -172, 0.12); // second court
+  // Inside the excluded (modelled) area: outside it, but within the wall, real footprints still stand.
+  const INX = insideOf(s.excl.length > 2 ? s.excl.map(([x, z]) => k.local(x, z)) : null);
+  // Grounds: paving over the compound (the wall outline clipped to the user-pinned boundary),
+  // three courts, forecourt, gardens. Positions below were measured on MapTiler satellite imagery
+  // (2026-12-05): circle court centre v -224, outer gate on the north wall at v -271, second
+  // gateway centred at v -174.
+  if (s.excl.length > 2) { g.color(C.paveSand); g.polyWorld(s.excl, 0.08); } else g.color(C.paveSand).rect(-116, 116, -260, 46, 0.08);
+  g.color(C.paveGrey).rect(-62, 62, -265, -180, 0.1);                        // outer forecourt
+  // Circular lawn court with a paved ring path and a central fountain (imagery: lawn r ~28.5,
+  // paved ring to r ~35).
+  g.color(C.path).disc(0, -224, 35, 0.12, 56); g.color(C.lawn).disc(0, -224, 28.5, 0.14, 56);
+  g.color(C.paveSand).disc(0, -224, 5.5, 0.15, 24); g.color(C.water).disc(0, -224, 3.5, 0.17, 20);
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g.tree(Math.cos(a) * 31.5, -224 + Math.sin(a) * 31.5, 4.2, true, 300 + i); }
   // Main garden (charbagh-style parterres with hedged borders and cross paths).
   for (const [u0, u1] of [[-46, -4], [4, 46]]) for (const [v0, v1] of [[-150, -95], [-88, -32]]) {
     g.color(C.hedge).rect(u0, u1, v0, v1, 0.12); g.color(C.lawn).rect(u0 + 1.2, u1 - 1.2, v0 + 1.2, v1 - 1.2, 0.14);
     g.color(C.bed).rect((u0 + u1) / 2 - 3, (u0 + u1) / 2 + 3, (v0 + v1) / 2 - 3, (v0 + v1) / 2 + 3, 0.16);
   }
-  g.color(C.path).rect(-4, 4, -158, -24, 0.15); g.color(C.path).rect(-48, 48, -93, -89, 0.15);
+  g.color(C.path).rect(-4, 4, -168, -24, 0.15); g.color(C.path).rect(-48, 48, -93, -89, 0.15);
   // Diagonal paths across the garden from the second gateway toward the corners.
   for (const sg of [-1, 1]) for (let t = 0; t < 60; t += 2) {
-    g.color(C.path).disc(sg * (4 + t * 0.62), -165 + t * 1.0, 1.7, 0.16, 8);
+    g.color(C.path).disc(sg * (4 + t * 0.62), -167 + t * 1.0, 1.7, 0.16, 8);
   }
-  // Open dusty courtyard north of the Asafi Masjid (the large bare forecourt in the photograph).
-  g.color(0xb9a583).rect(-112, -52, -200, -128, 0.1);
-  g.color(0xa89572).rect(-112, -52, -200, -196, 0.11);
+  // Open dusty courtyard north of the Asafi Masjid (the large bare forecourt in the photograph),
+  // south of the cross wall.
+  g.color(0xb9a583).rect(-112, -52, -172, -128, 0.1);
+  g.color(0xa89572).rect(-112, -52, -172, -168, 0.11);
   let seed = 1;
   for (let v = -150; v <= -32; v += 9) { g.tree(-49, v, 9, true, seed++); g.tree(49, v, 9, true, seed++); }
   // East side of the compound is wooded in the photograph: a dense grove along the east wall.
-  for (let v = -150; v <= 20; v += 8) for (let u = 80; u <= 108; u += 9) if (IN(u, v)) g.tree(u + ((v * 7) % 5), v + ((u * 3) % 4), 8 + ((u + v) % 4), false, seed++);
+  for (let v = -150; v <= 20; v += 8) for (let u = 80; u <= 92; u += 9) if (INX(u, v)) g.tree(u + ((v * 7) % 5), v + ((u * 3) % 4), 8 + ((u + v) % 4), false, seed++);
   // Long arcaded galleries with small domed kiosks flank the circular court along the north wall.
-  for (const sg of [-1, 1]) {
+  // Only the east one is modelled: on the west side the real building (Overture d808a9c7) stands.
+  for (const sg of [1]) {
     const u0 = sg > 0 ? 36 : -106, u1 = sg > 0 ? 106 : -72;
-    if (!IN(u0, -256) || !IN(u1, -256)) continue;
-    k.box(u0, u1, 0, 5.5, -262, -250, S.LIME);
-    k.arcade('v1', -250, u0 + 1, u1 - 1, 0.5, 2.2, 3.8, Math.round((u1 - u0) / 5));
-    k.merlons(u0, u1, -262, -250, 5.5);
-    for (let u = u0 + 6; u < u1; u += 14) k.chhatri(u, -256, 2.4, 5.5);
+    if (!IN(u0, -264) || !IN(u1, -264)) continue;
+    k.box(u0, u1, 0, 5.5, -270, -258, S.LIME);
+    k.arcade('v1', -258, u0 + 1, u1 - 1, 0.5, 2.2, 3.8, Math.round((u1 - u0) / 5));
+    k.merlons(u0, u1, -270, -258, 5.5);
+    for (let u = u0 + 6; u < u1; u += 14) k.chhatri(u, -264, 2.4, 5.5);
   }
-  // Perimeter wall along the pinned outline, open at the outer gate; the cross wall carrying the
-  // second gateway runs between the outline's edges at that line.
+  // Perimeter wall along the compound outline (OSM, checked on imagery), open at the outer gate and
+  // left out where the main hall's platform or Rumi Darwaza (north-west corner) itself forms the
+  // boundary. The cross wall carrying the second gateway runs from the west wall to the inner east
+  // wall of the main courts (u ~103, the user-pinned edge; the east court beyond it is separate).
   const wallH = 6;
   if (BL) {
-    polyWall(k, BL, wallH, S.LIME, [[-5, -262, 26], [-1.5, -161, 0]]);
-    const sp = spanAt(BL, -161);
-    if (sp) { k.box(sp[0], -24, 0, wallH, -162, -160, S.LIME); k.box(21, sp[1], 0, wallH, -162, -160, S.LIME); }
+    polyWall(k, BL, wallH, S.LIME, [[1.9, -271, 26]],
+      (u, v) => (u > -67 && u < 67 && v > -27 && v < 35) || (u < -126 && v < -232));
+    const sp = spanAt(BL, -174);
+    if (sp) { k.box(sp[0], -24, 0, wallH, -175, -173, S.LIME); k.box(21, Math.min(sp[1], 103), 0, wallH, -175, -173, S.LIME); }
   }
   // Gateways, per the NMA plan labels: FIRST triple gateway (carries the Naqqar/Naubat Khana
   // gallery) and SECOND triple gateway, giving three forecourts. Rumi Darwaza is the separate
-  // external gate on the public road (rumiDarwaza()), not one of these.
-  // Outer gate (with the Naubat Khana gallery) stands where the user pinned it: 44 m west of the
-  // compound axis. The second gateway keeps the axis.
-  gateBlock(k, -5, -262, 15, true);      // user pin 4
-  gateBlock(k, -1.5, -161, 13, false);   // user pin 2
+  // external gate on the public road (rumiDarwaza()), not one of these. Both stand on the
+  // compound axis, as measured on the imagery (outer gate u 1.9, second gateway u -1.4).
+  gateBlock(k, 1.9, -271, 15, true);
+  gateBlock(k, -1.5, -174, 13, false);
   // Raised platform, steps and the main hall.
   k.box(-66, 66, 0, 2.4, -26, 34, S.LIME);
   for (let i = 0; i < 4; i++) k.box(-22, 22, 0, 2.4 - i * 0.6, -26 - (i + 1) * 0.9, -26 - i * 0.9, S.LIME);
@@ -551,21 +560,26 @@ function chhotaImambara(k: Kit, g: Grounds, s: LandmarkSite): void {
   // with its raised central water tank and iron bridge running toward the gate (-v).
   k.begin(s, 30, 53); g.frame(s);
   const CL = boundLocal(k, s), CIN = insideOf(CL); void CIN;
-  if (s.bound) { g.color(C.paveSand); g.polyWorld(s.bound, 0.08); } else g.color(C.paveSand).rect(-72, 64, -152, 34, 0.08);
-  for (const su of [-1, 1]) {
-    g.color(C.hedge).rect(su * 10, su * 46, -138, -28, 0.12); g.color(C.lawn).rect(su * 11.2, su * 44.8, -136.8, -29.2, 0.14);
-    for (let v = -128; v <= -38; v += 17) g.color(C.bed).disc(su * 28, v, 2.2, 0.17, 12);
-  }
-  g.color(C.path).rect(-10, 10, -152, -28, 0.12);
-  // Raised central tank with its channel and the ornamental bridge.
-  k.box(-7.5, 7.5, 0, 1.0, -138, -30, S.STONE, S.STONE);
-  g.color(C.water).rect(-6.3, 6.3, -137, -31, 1.02);
-  k.box(-8.5, 8.5, 1.0, 1.6, -91.5, -88.5, S.METAL, S.METAL);                       // iron bridge deck
-  for (const su of [-8.2, 8.2]) k.box(su - 0.1, su + 0.1, 1.6, 2.6, -91.5, -88.5, S.METAL);
-  let seed = 3;
-  for (let v = -133; v <= -35; v += 10) { g.tree(-47, v, 10, true, seed++); g.tree(47, v, 10, true, seed++); }
-  // Terrace + main Imambara (white, gilded central dome, corner minarets, kiosks).
+  // Court layout measured on MapTiler satellite imagery (2026-12-05) in this frame: tank v -107..-30,
+  // twin tombs at (-35, -74) and (31, -74), main gateway on the north-east wall at v -131.5, mosque
+  // on its OSM footprint at (-49, -108).
+  if (s.excl.length > 2) { g.color(C.paveSand); g.polyWorld(s.excl, 0.08); } else g.color(C.paveSand).rect(-72, 64, -137, 34, 0.08);
   const lu = Math.min(24, s.ext[0] / 2 + 2), lv = Math.min(16, s.ext[1] / 2);
+  const MU = -49, MV = -108, MF = 0.8;                                                  // mosque centre, scale
+  const inMosque = (u: number, v: number): boolean => Math.abs(u - MU) < 11 * MF + 3 && Math.abs(v - MV) < lv * MF + 3;
+  for (const su of [-1, 1]) {
+    g.color(C.hedge).rect(su * 10, su * 46, -122, -28, 0.12); g.color(C.lawn).rect(su * 11.2, su * 44.8, -120.8, -29.2, 0.14);
+    for (let v = -113; v <= -38; v += 15) g.color(C.bed).disc(su * 28, v, 2.2, 0.17, 12);
+  }
+  g.color(C.path).rect(-10, 10, -127, -28, 0.12);
+  // Raised central tank with its channel and the ornamental bridge.
+  k.box(-7.5, 7.5, 0, 1.0, -107, -30, S.STONE, S.STONE);
+  g.color(C.water).rect(-6.3, 6.3, -106, -31, 1.02);
+  k.box(-8.5, 8.5, 1.0, 1.6, -70, -67, S.METAL, S.METAL);                           // iron bridge deck
+  for (const su of [-8.2, 8.2]) k.box(su - 0.1, su + 0.1, 1.6, 2.6, -70, -67, S.METAL);
+  let seed = 3;
+  for (let v = -118; v <= -35; v += 10) { if (!inMosque(-47, v)) g.tree(-47, v, 10, true, seed++); g.tree(47, v, 10, true, seed++); }
+  // Terrace + main Imambara (white, gilded central dome, corner minarets, kiosks).
   k.box(-lu - 6, lu + 6, 0, 2.5, -lv - 10, lv + 4, S.STONE);
   k.box(-lu, lu, 2.5, 14, -lv, lv, S.DOME);
   k.arcade('v0', -lv, -lu + 2, lu - 2, 3, 2.8, 7.5, 7, S.GLASS, true); k.arcade('v1', lv, -lu + 2, lu - 2, 3, 2.6, 7, 7);
@@ -577,24 +591,27 @@ function chhotaImambara(k: Kit, g: Grounds, s: LandmarkSite): void {
   for (let i = 1; i <= 4; i++) { const u = -lu + (2 * lu * i) / 5; k.chhatri(u, -lv + 1.2, 1.3, 14); }
   // Twin white-domed mausoleums either side of the tank.
   for (const su of [-1, 1]) {
-    const u = su * 30, v = -96;
+    const u = su * 33 - 2, v = -74;
     k.box(u - 9, u + 9, 0, 1.2, v - 9, v + 9, S.STONE);
     k.box(u - 6, u + 6, 1.2, 8.5, v - 6, v + 6, S.DOME);
     k.arcadeAll(u - 6, u + 6, v - 6, v + 6, 1.4, 2.4, 5, 4);
     k.cylinder(u, v, 3.6, 3.6, 8.5, 10.2, 14, S.DOME); k.onion(u, v, 3.5, 10.2, 5.6, S.DOME, 0.22);
     for (const du of [-5.2, 5.2]) for (const dv of [-5.2, 5.2]) k.cylinder(u + du, v + dv, 0.5, 0.35, 1.2, 12, 8, S.DOME);
   }
-  // Mosque, moved to user pin 3 and made smaller (about 80 percent).
+  // Mosque, about 80 percent size, on its OSM footprint (building 1269878459; it was at user pin 3,
+  // (-62.5, -122.8), outside the compound wall).
   {
-    const mu = -62.5, mv = -122.8, f = 0.8, hu2 = 11 * f, hv2 = lv * f;
+    const mu = MU, mv = MV, f = MF, hu2 = 11 * f, hv2 = lv * f;
     k.box(mu - hu2, mu + hu2, 0, 9 * f, mv - hv2, mv + hv2, S.DOME); k.arcade('u0', mu - hu2, mv - hv2 + 1.5, mv + hv2 - 1.5, 0.5, 2.4, 5.6, 4, S.GLASS, true);
     for (const dv of [-6.4, 0, 6.4]) k.onion(mu, mv + dv, dv ? 2.2 : 2.9, 9 * f, dv ? 3.4 : 4.4, S.DOME, 0.2);
     for (const dv of [-hv2, hv2]) k.minaret(mu - hu2 + 1, mv + dv, 0.8, 15, 3, S.DOME);
   }
   // Gates: white main gateway and a side gate; boundary walls.
-  k.box(-20, 20, 0, 14, -152, -142, S.DOME); k.arcade('v0', -152, -6, 6, 0, 8, 12, 1, S.GLASS, true); k.arcade('v1', -142, -6, 6, 0, 8, 12, 1, S.GLASS, true);
-  k.merlons(-20, 20, -152, -142, 14, S.DOME); for (const su of [-17, 17]) k.chhatri(su, -147, 2.6, 14);
-  if (CL) polyWall(k, CL, 4.5, S.DOME, [[0, -147, 22]]);
+  // Walls follow the compound outline (OSM, checked on imagery); the main hall's terrace forms the
+  // south-west boundary, so no wall is drawn through it.
+  k.box(-20, 20, 0, 14, -136.5, -126.5, S.DOME); k.arcade('v0', -136.5, -6, 6, 0, 8, 12, 1, S.GLASS, true); k.arcade('v1', -126.5, -6, 6, 0, 8, 12, 1, S.GLASS, true);
+  k.merlons(-20, 20, -136.5, -126.5, 14, S.DOME); for (const su of [-17, 17]) k.chhatri(su, -131.5, 2.6, 14);
+  if (CL) polyWall(k, CL, 4.5, S.DOME, [[0, -131.5, 22]], (u, v) => Math.abs(u) < lu + 7 && v > -lv - 11 && v < lv + 5);
 }
 
 function ambedkarMemorial(k: Kit, g: Grounds, s: LandmarkSite): void {

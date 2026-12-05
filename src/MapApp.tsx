@@ -170,7 +170,9 @@ export default function MapApp({ entryPreset = 'hero', onProgress, released = tr
       parks: true,
       gomti: true,
       places: true,
+      satellite: true,
     },
+    imagery: 'esri',
     live: {
       traffic: false,
       aqi: false,
@@ -182,6 +184,18 @@ export default function MapApp({ entryPreset = 'hero', onProgress, released = tr
       emergency: false,
     }
   });
+
+  // Whether Esri imagery is actually on screen (null when the key is missing or the free tier is
+  // used up), announced by the tile streamer so the attribution always matches what is shown.
+  const [activeImagery, setActiveImagery] = useState<{ provider: 'esri' | null; attribution: string }>({ provider: null, attribution: '' });
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ provider: 'esri' | null; attribution: string }>).detail;
+      setActiveImagery({ provider: d.provider, attribution: d.attribution });
+    };
+    window.addEventListener('lens:imagery', on);
+    return () => window.removeEventListener('lens:imagery', on);
+  }, []);
 
   // Selection states
   const [selectedEntity, setSelectedEntity] = useState<SelectedEntity | null>(null);
@@ -279,7 +293,8 @@ export default function MapApp({ entryPreset = 'hero', onProgress, released = tr
     if (sStats) setStreamingStats(sStats);
   }, []);
 
-  const handleToggleLayer = (category: 'base' | 'live', layer: string) => {
+  const handleToggleLayer = (category: 'base' | 'live' | 'imagery', layer: string) => {
+    if (category === 'imagery') { setLayers((prev) => ({ ...prev, imagery: layer as LayerState['imagery'] })); return; }
     setLayers((prev) => ({
       ...prev,
       [category]: { ...prev[category], [layer]: !(prev[category] as Record<string, boolean>)[layer] },
@@ -511,6 +526,14 @@ export default function MapApp({ entryPreset = 'hero', onProgress, released = tr
         title="Footprints, roads, land use and water: OpenStreetMap contributors (ODbL), Overture Maps Foundation, Google Open Buildings (CC BY 4.0), Microsoft ML Buildings (ODbL). Heights: Google Open Buildings 2.5D Temporal (CC BY 4.0, model estimates). Land cover: ESA WorldCover 2021 (CC BY 4.0). Elevation shading: Copernicus DEM GLO-30. Buildings beyond the data are procedural reconstructions.">
         © OpenStreetMap contributors · Overture Maps · Google Open Buildings 2.5D · ESA WorldCover · Copernicus DEM
       </div>
+      {/* Esri World Imagery attribution: "Powered by Esri" plus the service's live source text, required whenever it shows. */}
+      {layers.base.satellite && activeImagery.provider === 'esri' && (
+        <div className="pointer-events-auto absolute bottom-1 left-2 z-[5] max-w-[62vw] truncate text-[9.5px] leading-tight text-white/75 [text-shadow:0_1px_2px_rgba(0,0,0,.7)] max-sm:bottom-[calc(env(safe-area-inset-bottom)+4px)]"
+          title={activeImagery.attribution}>
+          Powered by <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">Esri</a>
+          {' · '}{activeImagery.attribution}
+        </div>
+      )}
       {windowView && <WindowOverlay />}
       <PinTool controller={cameraController} hidden={presentationMode || mapOnly || !released} />
       <TourGuide controller={cameraController} night={nightMode} onNight={setNightMode} hidden={presentationMode || mapOnly || !released} />

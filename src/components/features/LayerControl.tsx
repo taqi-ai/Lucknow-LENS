@@ -1,5 +1,12 @@
 import React from 'react';
-import { Building2, Navigation, TreePine, Droplets, MapPin, Wind, CloudSun, Plane, Train, Video, Newspaper, ShieldAlert, TrafficCone } from 'lucide-react';
+import { Building2, Navigation, TreePine, Droplets, MapPin, Satellite, Wind, CloudSun, Plane, Train, Video, Newspaper, ShieldAlert, TrafficCone } from 'lucide-react';
+
+export type ImagerySource = 'esri';
+
+/** The imagery source. The note states the real ground resolution over Lucknow, not the display zoom. */
+export const IMAGERY_SOURCES: { id: ImagerySource; name: string; note: string }[] = [
+  { id: 'esri', name: 'Esri World Imagery', note: '0.3–0.5 m, captured 2025' },
+];
 
 export interface LayerState {
   base: {
@@ -8,7 +15,10 @@ export interface LayerState {
     parks: boolean;
     gomti: boolean;
     places: boolean;
+    satellite: boolean;
   };
+  /** Imagery source (Esri only). */
+  imagery: ImagerySource;
   live: {
     traffic: boolean;
     aqi: boolean;
@@ -23,7 +33,7 @@ export interface LayerState {
 
 interface LayerControlProps {
   layers: LayerState;
-  onToggleLayer: (category: 'base' | 'live', layer: string) => void;
+  onToggleLayer: (category: 'base' | 'live' | 'imagery', layer: string) => void;
 }
 
 export const Switch: React.FC<{ on: boolean; onChange: () => void; label: string }> = ({ on, onChange, label }) => (
@@ -39,6 +49,7 @@ export const Switch: React.FC<{ on: boolean; onChange: () => void; label: string
 );
 
 const BASE: { key: keyof LayerState['base']; name: string; Icon: React.ElementType }[] = [
+  { key: 'satellite', name: 'Satellite imagery', Icon: Satellite },
   { key: 'buildings', name: 'Buildings', Icon: Building2 },
   { key: 'roads', name: 'Roads', Icon: Navigation },
   { key: 'parks', name: 'Parks and green', Icon: TreePine },
@@ -67,15 +78,44 @@ const Row: React.FC<{ Icon: React.ElementType; name: string; note?: string; on: 
   </div>
 );
 
-export const LayerControl: React.FC<LayerControlProps> = ({ layers, onToggleLayer }) => (
+/** The provider actually drawing, from the streamer's `lens:imagery` event (kept even while the panel is closed). */
+type ActiveImagery = { requested: ImagerySource; provider: ImagerySource | null };
+let lastActive: ActiveImagery | null = null;
+const activeListeners = new Set<(a: ActiveImagery) => void>();
+if (typeof window !== 'undefined') {
+  window.addEventListener('lens:imagery', (e) => {
+    lastActive = (e as CustomEvent<ActiveImagery>).detail;
+    activeListeners.forEach((f) => f(lastActive!));
+  });
+}
+const useActiveImagery = () => {
+  const [a, setA] = React.useState<ActiveImagery | null>(lastActive);
+  React.useEffect(() => { activeListeners.add(setA); return () => { activeListeners.delete(setA); }; }, []);
+  return a;
+};
+
+export const LayerControl: React.FC<LayerControlProps> = ({ layers, onToggleLayer }) => {
+  const active = useActiveImagery();
+  const src = IMAGERY_SOURCES[0];
+  // Once the streamer has reported and Esri is not drawing, say so plainly.
+  const unavailable = !!active && active.provider === null;
+  return (
   <div className="space-y-5">
     <section>
       <h4 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand/70">Map</h4>
       {BASE.map(({ key, name, Icon }) => <Row key={key} Icon={Icon} name={name} on={layers.base[key]} onChange={() => onToggleLayer('base', key)} />)}
+      {layers.base.satellite && (
+        <p role="status" className={`px-2 pt-1 text-[11px] ${unavailable ? 'text-sand/80' : 'text-paper/45'}`}>
+          {unavailable
+            ? 'Satellite imagery is unavailable right now (Esri free monthly allowance used up, or key missing). Showing the land-cover ground instead.'
+            : `${src.name}, ${src.note}`}
+        </p>
+      )}
     </section>
     <section>
       <h4 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand/70">Live data</h4>
       {LIVE.map(({ key, name, note, Icon }) => <Row key={key} Icon={Icon} name={name} note={note} on={layers.live[key]} onChange={() => onToggleLayer('live', key)} />)}
     </section>
   </div>
-);
+  );
+};

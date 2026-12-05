@@ -69,7 +69,7 @@ const ToggleRow: React.FC<{ name: string; note?: string; on: boolean; onChange: 
 export interface MapControlsProps {
   compact: boolean;
   layers: LayerState;
-  onToggleLayer: (category: 'base' | 'live', layer: string) => void;
+  onToggleLayer: (category: 'base' | 'live' | 'imagery', layer: string) => void;
   showLabels: boolean;
   onToggleLabels: () => void;
   labelSettings: LabelSettings;

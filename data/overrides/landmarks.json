@@ -12,6 +12,161 @@
    "height": 20,
    "exclPoly": [
     [
+     -3642.5,
+     -2074.3
+    ],
+    [
+     -3628.6,
+     -2083.4
+    ],
+    [
+     -3614.3,
+     -2088.5
+    ],
+    [
+     -3586.6,
+     -2105.0
+    ],
+    [
+     -3583.5,
+     -2119.9
+    ],
+    [
+     -3569.0,
+     -2161.3
+    ],
+    [
+     -3563.3,
+     -2186.5
+    ],
+    [
+     -3557.0,
+     -2206.4
+    ],
+    [
+     -3551.9,
+     -2218.7
+    ],
+    [
+     -3550.4,
+     -2235.3
+    ],
+    [
+     -3548.4,
+     -2246.4
+    ],
+    [
+     -3543.8,
+     -2254.0
+    ],
+    [
+     -3541.2,
+     -2261.4
+    ],
+    [
+     -3536.4,
+     -2266.6
+    ],
+    [
+     -3542.5,
+     -2278.4
+    ],
+    [
+     -3549.5,
+     -2281.3
+    ],
+    [
+     -3557.2,
+     -2283.6
+    ],
+    [
+     -3567.4,
+     -2285.5
+    ],
+    [
+     -3583.6,
+     -2293.9
+    ],
+    [
+     -3597.3,
+     -2298.6
+    ],
+    [
+     -3607.4,
+     -2298.9
+    ],
+    [
+     -3618.5,
+     -2302.9
+    ],
+    [
+     -3714.1,
+     -2329.6
+    ],
+    [
+     -3713.8,
+     -2312.4
+    ],
+    [
+     -3714.4,
+     -2298.8
+    ],
+    [
+     -3712.5,
+     -2284.3
+    ],
+    [
+     -3727.7,
+     -2290.0
+    ],
+    [
+     -3745.2,
+     -2297.3
+    ],
+    [
+     -3758.7,
+     -2296.2
+    ],
+    [
+     -3766.1,
+     -2286.6
+    ],
+    [
+     -3773.6,
+     -2270.9
+    ],
+    [
+     -3786.0,
+     -2246.9
+    ],
+    [
+     -3795.1,
+     -2226.1
+    ],
+    [
+     -3780.6,
+     -2121.1
+    ],
+    [
+     -3807.6,
+     -2044.6
+    ],
+    [
+     -3671.1,
+     -2001.8
+    ],
+    [
+     -3664.4,
+     -2011.7
+    ],
+    [
+     -3648.6,
+     -2063.9
+    ]
+   ],
+   "note": "Walls follow the OpenStreetMap compound outline (way 212500767), checked against MapTiler satellite imagery (2026-12-05). exclPoly = that outline intersected with the user-pinned boundary (userPoly, pins of 2026-11-17), so real buildings outside the compound wall stay.",
+   "userPoly": [
+    [
      -3648.6,
      -2063.9
     ],
@@ -244,7 +399,92 @@
      -2012.1
     ]
    ],
-   "note": "Boundary from user-dropped pins 6-63 (2026-11-17)."
+   "wallPoly": [
+    [
+     -3807.6,
+     -2044.6
+    ],
+    [
+     -3789.9,
+     -2094.9
+    ],
+    [
+     -3780.6,
+     -2121.1
+    ],
+    [
+     -3795.3,
+     -2227.4
+    ],
+    [
+     -3794.6,
+     -2267.0
+    ],
+    [
+     -3796.9,
+     -2293.2
+    ],
+    [
+     -3796.8,
+     -2319.4
+    ],
+    [
+     -3774.4,
+     -2325.2
+    ],
+    [
+     -3757.8,
+     -2325.7
+    ],
+    [
+     -3749.0,
+     -2353.2
+    ],
+    [
+     -3628.4,
+     -2314.7
+    ],
+    [
+     -3463.0,
+     -2261.8
+    ],
+    [
+     -3450.8,
+     -2248.7
+    ],
+    [
+     -3479.3,
+     -2156.0
+    ],
+    [
+     -3591.3,
+     -2088.3
+    ],
+    [
+     -3623.6,
+     -2082.4
+    ],
+    [
+     -3640.7,
+     -2070.8
+    ],
+    [
+     -3649.5,
+     -2056.1
+    ],
+    [
+     -3668.0,
+     -2000.8
+    ],
+    [
+     -3727.0,
+     -2019.3
+    ],
+    [
+     -3772.5,
+     -2033.6
+    ]
+   ]
   },
   {
    "key": "rumi_darwaza",
@@ -258,6 +498,37 @@
    "building": "5cc03349",
    "height": 30,
    "exclPoly": [
+    [
+     -4517.5,
+     -2553.0
+    ],
+    [
+     -4503.5,
+     -2580.6
+    ],
+    [
+     -4489.3,
+     -2612.3
+    ],
+    [
+     -4473.3,
+     -2645.5
+    ],
+    [
+     -4451.5,
+     -2688.5
+    ],
+    [
+     -4561.8,
+     -2739.5
+    ],
+    [
+     -4625.1,
+     -2602.6
+    ]
+   ],
+   "note": "Walls follow the OpenStreetMap compound outline (way 214212792), checked against MapTiler satellite imagery (2026-12-05). exclPoly = that outline intersected with the user-pinned boundary (userPoly, pins of 2026-11-17), so real buildings outside the compound wall stay.",
+   "userPoly": [
     [
      -4564.3,
      -2754.6
@@ -363,7 +634,32 @@
      -2717.7
     ]
    ],
-   "note": "Boundary from user-dropped pins 4-29 (2026-11-17)."
+   "wallPoly": [
+    [
+     -4513.3,
+     -2550.9
+    ],
+    [
+     -4454.7,
+     -2677.7
+    ],
+    [
+     -4449.1,
+     -2675.2
+    ],
+    [
+     -4444.4,
+     -2685.2
+    ],
+    [
+     -4561.8,
+     -2739.5
+    ],
+    [
+     -4625.1,
+     -2602.6
+    ]
+   ]
   },
   {
    "key": "clock_tower",
@@ -375,10 +671,13 @@
    "key": "satkhanda",
    "name": "Satkhanda",
    "xz": [
-    -4373,
-    -2772
+    -4377.8,
+    -2769.9
    ],
-   "height": 24
+   "height": 24,
+   "snap": false,
+   "size": 16,
+   "note": "Tower base measured on MapTiler satellite imagery (2026-12-05), about 5 m uncertain because the tall tower leans in the image. Snap is off: there is no footprint for the tower, and snapping had moved it 25 m onto a neighbouring house (Overture dfddaf6f)."
   },
   {
    "key": "picture_gallery",
@@ -449,10 +748,14 @@
    "key": "dilkusha",
    "name": "Dilkusha Kothi",
    "xz": [
-    392,
-    2112
+    1482.2,
+    2380.8
    ],
-   "height": 16
+   "height": 16,
+   "snap": false,
+   "angle": 0,
+   "size": 38,
+   "note": "Moved 1.13 km east on 2026-12-05 (user decision). The old anchor (Wikipedia 26.831 N, 80.954 E, 3 decimals) was a street junction. New centre = the roofless ruin (~37 x 38 m) on MapTiler imagery in the park beside 'Cemetery at Dilkusha', next to a travel-guide coordinate (26.82865 N, 80.96473 E) and Overture 'Dilkusha Garden'. size 38 also excludes the four small Overture fragments mapped inside the ruin."
   },
   {
    "key": "ambedkar_memorial",
@@ -822,13 +1125,13 @@
    "key": "hazratganj_statue",
    "name": "Statue pavilion, Hazratganj chauraha",
    "xz": [
-    -361.4,
-    409
+    -363.7,
+    409.6
    ],
    "snap": false,
    "angle": 0,
    "size": 14,
-   "note": "User pin 3; smaller canopy so it stays off the carriageway."
+   "note": "Statue plinth at the Hazratganj (Atal) chauraha: OSM node 13708183255 (artwork=statue), Overture place 'Dr Ambedkar Statue' and the satellite plinth agree within 1 m (2026-12-05). Was user pin 3 at [-361.4, 409], 2.4 m off."
   },
   {
    "key": "ganj_clear_1",

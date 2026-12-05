@@ -10,6 +10,7 @@ import { CityOverlay } from './cityOverlay';
 import { ROAD_LAYER_Y, type RoadClass } from './ribbon';
 import { createRoadMaterial, applyRoadPalette, roadUniforms } from './roadMaterial';
 import { GroundSurface } from './groundSurface';
+import { SatelliteImagery, imageryProviderConfigured, type ImageryProviderId } from './satelliteImagery';
 import { buildLandmarkLayer, type LandmarkLayer } from './landmarks';
 import { MetroSystem } from './metroSystem';
 import { TrafficSystem } from './traffic';
@@ -132,6 +133,9 @@ export class TileStreamer {
   private parkMaterial: THREE.MeshStandardMaterial;
   private waterMaterial: THREE.MeshStandardMaterial;
   private ground: GroundSurface;
+  /** Satellite imagery over the ground (src/city/satelliteImagery.ts): Esri, or MapTiler as fallback. */
+  public satellite = new SatelliteImagery('esri');
+  private satelliteWanted = true;
   private treeGeometries: THREE.BufferGeometry[] = [];
   private treeMaterial!: THREE.MeshStandardMaterial;
   private readonly detailRadius = getDeviceProfile().detailRadius;
@@ -183,6 +187,8 @@ export class TileStreamer {
     const dist = materials.getDistrictUniforms();
     this.ground = new GroundSurface(dist.tex, dist.xform);
     scene.add(this.ground.group);
+    scene.add(this.satellite.group);
+    this.satellite.onCoverageChange = (covered) => this.ground.setBakedVisible(!covered);
 
     for (const cat of ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'footway', 'railway', 'flyover'] as RoadClass[]) {
       this.roadMaterials[cat] = createRoadMaterial(cat);
@@ -399,6 +405,8 @@ export class TileStreamer {
     this.frustumMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.frustumMatrix);
 
+    // Satellite imagery selects its own tiles (internally throttled) and rations GPU uploads per frame.
+    this.satellite.update(camera);
     // Traffic animates every frame (the rest of the streamer is throttled).
     this.traffic.update(now / 1000, camera, camera.position.y);
     this.railAir.update(now / 1000, camera.position.y);
@@ -1005,7 +1013,7 @@ export class TileStreamer {
     roadUniforms.uRoadNight.value = night ? 1 : 0;
     this.overlay.setNightMode(night);
     this.ground.setNightMode(night, cyber);
-    this.metro.setNightMode(night);
+    this.satellite.setNightMode(night);    this.metro.setNightMode(night);
     this.traffic.setNightMode(night);
     this.landmarks.setNight(night);
 
@@ -1045,6 +1053,74 @@ export class TileStreamer {
     for (const container of this.loadedTiles.values()) {
       applyLayerVisibility(container.group, v);
     }
+  }
+
+  /**
+   * Start satellite imagery over the ground extents. Call after init() (the extents come from
+   * the ground metadata). Tries the preferred provider (Esri by default) and falls back to
+   * MapTiler; resolves false only when no provider is available (the baked ground stays).
+   */
+  public async initSatellite(renderer: THREE.WebGLRenderer, prefer: ImageryProviderId = this.satPreferred): Promise<boolean> {
+    this.satRenderer = renderer;
+    return (await this.setImageryProvider(prefer)) !== null;
+  }
+
+  private satRenderer: THREE.WebGLRenderer | null = null;
+  private satPreferred: ImageryProviderId = 'esri';
+  private satSwitch = 0;
+
+  /**
+   * Switch the imagery provider. The old provider's textures are freed (tiles come back from the
+   * HTTP cache if re-selected). If the requested provider is unavailable (no key, refused key),
+   * the other one is used. Announces the active provider with a `lens:imagery` window event so
+   * the UI shows the right attribution. Resolves to the provider actually in use, or null.
+   */
+  public async setImageryProvider(id: ImageryProviderId = 'esri'): Promise<ImageryProviderId | null> {
+    this.satPreferred = id;
+    const r = this.satRenderer, inner = this.ground.innerExtent, outer = this.ground.outerExtent;
+    if (!r || !inner || !outer) return null;
+    if (this.satellite.available) return id;
+    const ticket = ++this.satSwitch;
+    if (imageryProviderConfigured(id)) {
+      const next = new SatelliteImagery(id);
+      if (await next.init(inner, outer, r)) {
+        if (ticket !== this.satSwitch) { next.dispose(); return null; } // superseded
+        this.attachSatellite(next);
+        this.announceImagery(id);
+        return id;
+      }
+      next.dispose();
+    }
+    this.announceImagery(id);
+    return null;
+  }
+
+  private attachSatellite(next: SatelliteImagery): void {
+    const old = this.satellite;
+    old.onCoverageChange = null;
+    old.dispose();
+    this.scene.remove(old.group);
+    this.ground.setBakedVisible(true);
+    this.satellite = next;
+    this.scene.add(next.group);
+    next.onCoverageChange = (covered) => this.ground.setBakedVisible(!covered);
+    // Esri cut off mid-session (free tier used up): the baked ground comes back; tell the UI.
+    next.onRefused = () => { if (this.satellite === next) { this.ground.setBakedVisible(true); this.announceImagery(this.satPreferred); } };
+    next.setNightMode(this.isNight);
+    next.setEnabled(this.satelliteWanted);
+  }
+
+  private announceImagery(requested: ImageryProviderId): void {
+    const s = this.satellite;
+    window.dispatchEvent(new CustomEvent('lens:imagery', {
+      detail: { requested, provider: s.available ? s.provider : null, attribution: s.attribution },
+    }));
+  }
+
+  public setSatelliteEnabled(on: boolean): void {
+    this.satelliteWanted = on;
+    this.satellite.setEnabled(on);
+    if (!on) this.ground.setBakedVisible(true);
   }
 
   public getStats(): CityStreamingStats { return this.stats; }
@@ -1088,7 +1164,7 @@ export class TileStreamer {
     for (const g of this.treeGeometries) g.dispose();
     this.treeMaterial.dispose();
     this.ground.dispose();
-    this.lampMastGeo.dispose();
+    this.satellite.dispose();    this.lampMastGeo.dispose();
     this.lampHeadGeo.dispose();
     this.lampMastMat.dispose();
     this.lampHeadMat.dispose();

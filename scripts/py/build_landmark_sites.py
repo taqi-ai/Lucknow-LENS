@@ -124,7 +124,8 @@ def main():
             excl = rect(cx, cz, ang, -s.get('size', 20) / 2, s.get('size', 20) / 2, -s.get('size', 20) / 2, s.get('size', 20) / 2) if s.get('exclude', True) else []
         sites.append({'key': s['key'], 'name': s['name'], 'c': [round(cx, 1), round(cz, 1)], 'a': round(ang, 4), 'ext': ext,
                       'ring': [list(p) for p in (ring or [])], 'excl': [list(p) for p in excl], 'h': s.get('height'),
-                      **({'bound': s['exclPoly']} if s.get('exclPoly') else {})})
+                      # bound = the compound wall line: wallPoly (surveyed outline) when given, else the exclusion polygon.
+                      **({'bound': s.get('wallPoly') or s['exclPoly']} if s.get('exclPoly') else {})})
 
     # Airport from Overture infrastructure.
     air = {'runways': [], 'taxiways': [], 'aprons': [], 'boundary': []}

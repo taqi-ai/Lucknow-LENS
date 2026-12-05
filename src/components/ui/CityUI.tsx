@@ -50,7 +50,7 @@ interface CityUIProps {
   newsFeed?: LiveListState<LiveNewsDTO>;
   onCameraSignal: (signal: CameraPreset) => void;
   onReloadOSM: () => void;
-  onToggleLayer: (category: 'base' | 'live', layer: string) => void;
+  onToggleLayer: (category: 'base' | 'live' | 'imagery', layer: string) => void;
   onSelectEntity: (entity: SelectedEntity | null) => void;
   onExecuteAction: (action: AIAction) => void;
 
